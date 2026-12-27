@@ -1689,15 +1689,6 @@ class Model:
             device=device,
         )
         self.bvh_shape_count_enabled = int(num_enabled.numpy()[0])
-        if self.bvh_shape_count_enabled > 1:
-            enabled_sorted = np.sort(
-                self.bvh_shape_enabled.numpy()[: self.bvh_shape_count_enabled]
-            )
-            wp.copy(
-                self.bvh_shape_enabled,
-                wp.array(enabled_sorted, dtype=wp.uint32, device=device),
-                count=self.bvh_shape_count_enabled,
-            )
         self.bvh_shape_world_transforms = wp.empty(shape_count, dtype=wp.transformf, device=device)
 
         if self.bvh_shape_count_enabled == 0:
