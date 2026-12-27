@@ -8455,6 +8455,27 @@ class ModelBuilder:
                                 )
                                 decomposition.extend((d["vertices"], d["faces"]) for d in component_decomposition)
                         decompositions[hash_m] = decomposition
+                    if method == "coacd" and len(decomposition) > 1:
+                        # MuJoCo integrates a solid mesh in metres and rejects a volume
+                        # below mjMINVAL (1e-15 m^3). Keep the cache in source units:
+                        # another instance may use the same mesh at a larger scale.
+                        kept = []
+                        for vertices, faces in decomposition:
+                            points = np.asarray(vertices, dtype=np.float64) * np.asarray(scale)
+                            points -= points.mean(axis=0)
+                            a, b, c = points[np.asarray(faces).reshape(-1, 3)].transpose(1, 0, 2)
+                            # The vertex centroid is inside a convex part. Absolute
+                            # tetrahedron volumes are independent of triangle winding.
+                            volume = np.abs(np.einsum("ij,ij->i", a, np.cross(b, c))).sum() / 6.0
+                            if volume >= 1e-15:
+                                kept.append((vertices, faces))
+                        if 0 < len(kept) < len(decomposition):
+                            warnings.warn(
+                                f"Discarding {len(decomposition) - len(kept)} sub-mjMINVAL convex parts "
+                                f"of {self.shape_label[shape]} at scale {scale}",
+                                stacklevel=2,
+                            )
+                            decomposition = kept
                     if len(decomposition) == 0:
                         if raise_on_failure:
                             empty_decomposition_shape = shape
