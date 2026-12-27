@@ -1077,8 +1077,9 @@ def parse_usd(
         material_props = _get_material_props_cached(prim)
         texture = material_props.get("texture")
         physics_mesh = _get_mesh_cached(prim)
-        if texture is not None:
-            render_mesh = _get_mesh_cached(prim, load_uvs=True)
+        normals = UsdGeom.Mesh(prim).GetNormalsAttr()
+        if texture is not None or normals.HasAuthoredValueOpinion():
+            render_mesh = _get_mesh_cached(prim, load_uvs=texture is not None, load_normals=True)
             # Texture UV expansion is render-only. Preserve the collision mesh's
             # mass/inertia so visibility changes do not perturb simulation.
             mesh = Mesh(
