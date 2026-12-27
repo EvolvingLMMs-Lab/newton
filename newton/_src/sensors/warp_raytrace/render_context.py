@@ -51,6 +51,7 @@ class RenderContext:
         self.kernel_cache: dict[int, wp.Kernel] = {}
 
         self.world_count: int = world_count
+        self.active_world_ids: wp.array[wp.int32] | None = None
         self.up_axis: Axis = Axis.Z
 
         self.triangle_mesh: wp.Mesh | None = None
@@ -338,12 +339,17 @@ class RenderContext:
                 tiles_y = (height + config.tile_height - 1) // config.tile_height
                 pixels_per_view = tiles_x * tiles_y * config.tile_width * config.tile_height
 
+            active_world_ids = self.active_world_ids
+            launch_world_count = self.world_count if active_world_ids is None else active_world_ids.size
+            if launch_world_count == 0:
+                return
             wp.launch(
                 kernel=render_kernel,
-                dim=(self.world_count * camera_count * pixels_per_view),
+                dim=(launch_world_count * camera_count * pixels_per_view),
                 inputs=[
                     # Model and config
                     self.world_count,
+                    active_world_ids,
                     camera_count,
                     self.light_count,
                     width,

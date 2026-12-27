@@ -87,6 +87,7 @@ def create_kernel(
     def render_megakernel(
         # Model and Config
         world_count: wp.int32,
+        active_world_ids: wp.array[wp.int32],
         camera_count: wp.int32,
         light_count: wp.int32,
         img_width: wp.int32,
@@ -140,10 +141,13 @@ def create_kernel(
         out_hdr_color: wp.array[wp.vec3f],
     ):
         tid = wp.tid()
+        launch_world_count = active_world_ids.shape[0]
+        if launch_world_count == 0:
+            launch_world_count = world_count
 
         if wp.static(config.render_order == RenderOrder.PIXEL_PRIORITY):
             world_index, camera_index, py, px = tiling.tid_to_coord_pixel_priority(
-                tid, world_count, camera_count, img_width
+                tid, launch_world_count, camera_count, img_width
             )
         elif wp.static(config.render_order == RenderOrder.VIEW_PRIORITY):
             world_index, camera_index, py, px = tiling.tid_to_coord_view_priority(
@@ -158,6 +162,9 @@ def create_kernel(
 
         if px >= img_width or py >= img_height:
             return
+
+        if active_world_ids.shape[0] > 0:
+            world_index = active_world_ids[world_index]
 
         pixels_per_camera = img_width * img_height
         pixels_per_world = camera_count * pixels_per_camera
